@@ -1,15 +1,11 @@
 source 'https://rubygems.org'
 
 gem 'bootsnap', require: false
-gem 'importmap-rails'
 gem 'pg', '~> 1.1'
-gem 'propshaft'
 gem 'puma', '>= 5.0'
 gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 gem 'solid_cache'
 gem 'solid_queue'
-gem 'stimulus-rails'
-gem 'turbo-rails'
 gem 'tzinfo-data', platforms: %i[windows jruby]
 
 group :development, :test do
@@ -27,8 +23,4 @@ end
 group :test do
   gem 'simplecov', require: false
   gem 'webmock'
-end
-
-group :development do
-  gem 'web-console'
 end

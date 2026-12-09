@@ -33,10 +33,6 @@ class StateSchedule
     games.group_by(&:local_date)
   end
 
-  def filter_params
-    { scope:, leagues: league_keys.presence, team: team&.id, from:, to: }.compact
-  end
-
   private
 
   def scoped(relation)
