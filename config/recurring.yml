@@ -1,15 +1,20 @@
-# examples:
-#   periodic_cleanup:
-#     class: CleanSoftDeletedRecordsJob
-#     queue: background
-#     args: [ 1000, { batch_size: 500 } ]
-#     schedule: every hour
-#   periodic_cleanup_with_command:
-#     command: "SoftDeletedRecord.due.delete_all"
-#     priority: 2
-#     schedule: at 5am every day
+# 試合当日前後の時刻変更・延期・結果は毎時、先の日程は1日1回まとめて取り込む。
+# argsは[何日前から, 何日先まで]。日数を増やすと、ESPNへのリクエスト数（リーグ数×日数）が増える
+default: &default
+  sync_upcoming_schedules:
+    class: SyncSchedulesJob
+    args: [1, 2]
+    schedule: every hour at minute 5
+  sync_season_schedules:
+    class: SyncSchedulesJob
+    args: [1, 60]
+    schedule: every day at 4am America/New_York
+
+development:
+  <<: *default
 
 production:
+  <<: *default
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12

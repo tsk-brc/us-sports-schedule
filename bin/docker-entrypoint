@@ -1,8 +1,12 @@
-#!/bin/bash -e
+#!/bin/bash
+set -e
 
-# If running the rails server then create or migrate existing database
-if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
-  ./bin/rails db:prepare
+# コンテナを再起動すると前回のpidファイルが残る。中のPIDが今のサーバーと同じ1なので、起動済みと判断されて立ち上がらない
+rm -f "$PIDFILE"
+
+# webとjobsが同時にマイグレーションすると競合するので、DBの準備はwebだけが行う
+if [ "${SKIP_DB_PREPARE}" != "1" ]; then
+  bin/rails db:prepare
 fi
 
-exec "${@}"
+exec "$@"

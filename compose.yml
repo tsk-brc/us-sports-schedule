@@ -1,0 +1,53 @@
+services:
+  # 手元で動かしているPostgreSQLの5432とぶつからないよう、ポートはホストに公開しない
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    # 3000・3001はほかのアプリの既定と重なりやすいので使わない。変えるときはPORTとhealthcheckのURLも合わせる
+    ports:
+      - "6003:6003"
+    environment: &app-environment
+      PORT: "6003"
+      # DATABASE_URLでDB名まで指定すると、テスト環境もそのDBにつながり、テストが開発用のDBで動いてしまう。
+      # 接続先だけをlibpqの環境変数で渡し、DB名は環境ごとの設定に任せる
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    volumes:
+      - .:/rails
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "ruby", "-rnet/http", "-e", "exit Net::HTTP.get_response(URI('http://localhost:6003/up')).is_a?(Net::HTTPSuccess)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # 定期取り込みのSolid Queue。webのdb:prepareが終わる前に動くとテーブルが無くて落ちるので、webが応答してから起動する
+  jobs:
+    build: .
+    command: ["bin/jobs"]
+    environment:
+      <<: *app-environment
+      SKIP_DB_PREPARE: "1"
+    volumes:
+      - .:/rails
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
