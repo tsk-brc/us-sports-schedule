@@ -4,8 +4,8 @@ class League
   # ESPNのgroupsで、NCAAをDivision Iに絞る。80はFBS、81はFCS、50はDivision IのBasketball
   ALL = [
     new('nfl', 'NFL', 'NFL', :pro, 'football', 'football/nfl', []),
-    new('mlb', 'MLB', 'MLB', :pro, 'baseball', 'baseball/mlb', []),
     new('nba', 'NBA', 'NBA', :pro, 'basketball', 'basketball/nba', []),
+    new('mlb', 'MLB', 'MLB', :pro, 'baseball', 'baseball/mlb', []),
     new('nhl', 'NHL', 'NHL', :pro, 'hockey', 'hockey/nhl', []),
     new('mls', 'MLS', 'MLS', :pro, 'soccer', 'soccer/usa.1', []),
     new('wnba', 'WNBA', 'WNBA', :pro, 'basketball', 'basketball/wnba', []),
