@@ -1,67 +1,102 @@
 name: CI
 
 on:
-  pull_request:
   push:
-    branches: [ main ]
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  scan_ruby:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-
-      - name: Scan for common Rails security vulnerabilities using static analysis
-        run: bin/brakeman --no-pager
-      
-      - name: Scan for known security vulnerabilities in gems used
-        run: bin/bundler-audit
-      
-  scan_js:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-
-      - name: Scan for security vulnerabilities in JavaScript dependencies
-        run: bin/importmap audit
-
   lint:
     runs-on: ubuntu-latest
-    env:
-      RUBOCOP_CACHE_ROOT: tmp/rubocop
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+      - run: bundle exec rubocop
+      - run: bundle exec brakeman --no-pager
+      - run: bin/bundler-audit
+      - run: bin/importmap audit
 
-      - name: Prepare RuboCop cache
-        uses: actions/cache@v4
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      line: ${{ steps.coverage.outputs.line }}
+      branch: ${{ steps.coverage.outputs.branch }}
+    services:
+      postgres:
+        image: postgres:16
         env:
-          DEPENDENCIES_HASH: ${{ hashFiles('.ruby-version', '**/.rubocop.yml', '**/.rubocop_todo.yml', 'Gemfile.lock') }}
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/us_sports_schedule_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
         with:
-          path: ${{ env.RUBOCOP_CACHE_ROOT }}
-          key: rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
-          restore-keys: |
-            rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
+          bundler-cache: true
+      - run: bin/rails db:setup
+      - run: bundle exec rspec
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: coverage/
+      - name: Write coverage to job summary
+        id: coverage
+        if: ${{ !cancelled() && hashFiles('coverage/.last_run.json') != '' }}
+        run: |
+          ruby -rjson -e '
+            result = JSON.parse(File.read("coverage/.last_run.json"))["result"]
+            File.write(ENV["GITHUB_OUTPUT"], "line=#{result["line"]}\nbranch=#{result["branch"]}\n", mode: "a")
+            puts "## カバレッジ", "", "| 種類 | カバレッジ |", "|---|---|"
+            puts "| 行 | #{result["line"]}% |", "| 分岐 | #{result["branch"]}% |", ""
+            puts "詳しいレポートは、このページのArtifactsの`coverage`からダウンロードできます。"
+          ' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Lint code for consistent style
-        run: bin/rubocop -f github
-
+  coverage-comment:
+    needs: test
+    # フォークからのPRではトークンが読み取り専用でコメントを書けないため、このリポジトリのブランチからのPRに限る
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && needs.test.outputs.line != ''
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    # testジョブはPRのコードやgemを実行するので、書き込みの権限はコメントを書くだけのこのジョブに分ける
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post coverage comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          LINE: ${{ needs.test.outputs.line }}
+          BRANCH: ${{ needs.test.outputs.branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- coverage-report -->'
+          body=$(printf '%s\n' "$marker" '## カバレッジ' '' '| 種類 | カバレッジ |' '|---|---|' \
+            "| 行 | ${LINE}% |" "| 分岐 | ${BRANCH}% |" '' \
+            "詳しいレポートは、[CIの実行結果](${RUN_URL})のArtifactsの\`coverage\`からダウンロードできます。")
+          # pushのたびにコメントが増えないよう、前に書いたコメントがあれば書き換える
+          id=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\"))) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${id}" -f body="$body" > /dev/null
+          else
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" > /dev/null
+          fi

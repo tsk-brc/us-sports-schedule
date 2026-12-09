@@ -1,0 +1,43 @@
+<% state = schedule.state %>
+<%= form_with url: state_path(state), method: :get, class: "card card-body mb-4" do |f| %>
+  <%= hidden_field_tag :team, schedule.team.id if schedule.team %>
+
+  <div class="mb-3">
+    <div class="btn-group flex-wrap" role="group" aria-label="Which games">
+      <% { "all" => "All games", "venue" => "Played in #{state.name}", "teams" => "#{state.name} teams" }.each do |value, label| %>
+        <%= radio_button_tag :scope, value, schedule.scope == value, class: "btn-check", autocomplete: "off" %>
+        <%= label_tag "scope_#{value}", label, class: "btn btn-outline-primary btn-sm" %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="mb-3">
+    <% League.all.group_by(&:level).each do |level, leagues| %>
+      <div class="mb-1">
+        <span class="small text-body-secondary me-2"><%= level == :pro ? "Pro" : "NCAA" %></span>
+        <% leagues.each do |league| %>
+          <div class="form-check form-check-inline">
+            <%= check_box_tag "leagues[]", league.key, schedule.league_keys.include?(league.key),
+                              id: "league_#{league.key}", class: "form-check-input" %>
+            <%= label_tag "league_#{league.key}", league.name, class: "form-check-label" %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="row g-2 align-items-end">
+    <div class="col-sm-4">
+      <%= f.label :from, "From", class: "form-label small" %>
+      <%= f.date_field :from, value: schedule.from, class: "form-control form-control-sm" %>
+    </div>
+    <div class="col-sm-4">
+      <%= f.label :to, "To", class: "form-label small" %>
+      <%= f.date_field :to, value: schedule.to, class: "form-control form-control-sm" %>
+    </div>
+    <div class="col-sm-4 d-flex gap-2">
+      <%= f.submit "Apply", class: "btn btn-primary btn-sm", name: nil %>
+      <%= link_to "Reset", state_path(state), class: "btn btn-link btn-sm" %>
+    </div>
+  </div>
+<% end %>

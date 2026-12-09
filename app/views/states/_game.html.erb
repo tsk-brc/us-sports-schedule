@@ -1,0 +1,23 @@
+<li class="list-group-item d-flex gap-3 align-items-start">
+  <div class="game-time text-nowrap fw-semibold"><%= game_time_label(game) %></div>
+  <div class="flex-grow-1">
+    <div class="mb-1">
+      <span class="badge text-bg-dark"><%= game.league_info.short_name %></span>
+      <% if game.season_type_label %>
+        <span class="badge text-bg-secondary"><%= game.season_type_label %></span>
+      <% end %>
+      <% if game.neutral_site? %>
+        <span class="badge text-bg-light border">Neutral site</span>
+      <% end %>
+    </div>
+    <div>
+      <%= team_with_score(game.away_team, game.away_score, game, state) %>
+      <span class="text-body-secondary mx-1"><%= game.neutral_site? ? "vs" : "@" %></span>
+      <%= team_with_score(game.home_team, game.home_score, game, state) %>
+    </div>
+    <% if game.venue %>
+      <div class="small text-body-secondary"><%= game.venue.name %> · <%= game.venue.location.display %></div>
+    <% end %>
+  </div>
+  <div class="text-nowrap"><%= game_status_badge(game) %></div>
+</li>
