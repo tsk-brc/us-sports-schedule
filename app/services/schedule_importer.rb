@@ -17,7 +17,9 @@ class ScheduleImporter
     # Toyota Stadium（FC Dallas）
     %w[soccer 7474] => { 'city' => 'Frisco', 'state' => 'TX', 'country' => 'USA' },
     # Centennial Stadium（Denver Summit FC）
-    %w[soccer 11017] => { 'city' => 'Centennial', 'state' => 'CO', 'country' => 'USA' }
+    %w[soccer 11017] => { 'city' => 'Centennial', 'state' => 'CO', 'country' => 'USA' },
+    # Northwestern Medicine Field at Martin Stadium（Chicago Stars FC）
+    %w[soccer 10469] => { 'city' => 'Evanston', 'state' => 'IL', 'country' => 'USA' }
   }.freeze
 
   def initialize(client: Espn::Client.new)
@@ -70,7 +72,7 @@ class ScheduleImporter
     date_zone = time_tbd || venue.nil? ? VenueLocation::DEFAULT_TIME_ZONE : venue.time_zone
     {
       starts_at:, time_tbd:, local_date: starts_at.in_time_zone(date_zone).to_date,
-      season_year: event.dig('season', 'year'), season_type: event.dig('season', 'type'),
+      season_year: event.dig('season', 'year'), season_type: Espn::SeasonType.normalize(event['season'] || {}),
       neutral_site: competition['neutralSite'] == true
     }
   end

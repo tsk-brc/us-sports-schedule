@@ -15,7 +15,7 @@ module EspnEvents
     {
       'id' => id.to_s,
       'date' => options.fetch(:date, '2026-12-13T18:00Z'),
-      'season' => { 'year' => 2026, 'type' => options.fetch(:season_type, 2) },
+      'season' => { 'year' => 2026, 'type' => options.fetch(:season_type, 2), 'slug' => options[:season_slug] }.compact,
       'status' => { 'type' => SCHEDULED.merge(options.fetch(:status, {})) },
       'competitions' => [{
         'timeValid' => options.fetch(:time_valid, true),
