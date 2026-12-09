@@ -111,6 +111,27 @@ RSpec.describe ScheduleImporter do
     expect(Team.find_by!(external_id: '19').additional_states).to eq(%w[NY])
   end
 
+  it 'fixes the address of venues that ESPN lists without a state' do
+    mls = League.find('mls')
+    yankee = espn_venue(4896, 'Yankee Stadium', 'city' => 'New York City', 'country' => 'USA')
+    respond_with(espn_event(id: 601, home: espn_team(17_606, 'New York City FC'), away: espn_team(1, 'Austin FC'),
+                            venue: yankee), league: mls)
+
+    importer.import(mls, date)
+
+    expect(Venue.sole).to have_attributes(city: 'Bronx', state: 'NY')
+  end
+
+  it 'warns about US venues without a state' do
+    allow(Rails.logger).to receive(:warn)
+    broken = espn_venue(9999, 'Somewhere Field', 'city' => 'Somewhere Field', 'country' => 'USA')
+    respond_with(espn_event(id: 401, home: bengals, away: chiefs, venue: broken))
+
+    importer.import(nfl, date)
+
+    expect(Rails.logger).to have_received(:warn).with(/No state for football venue 9999 Somewhere Field/)
+  end
+
   it 'merges the groups of a league and skips games listed in both' do
     ncaaf = League.find('ncaaf')
     fbs_vs_fcs = espn_event(id: 501, home: espn_team(333, 'Alabama Crimson Tide'), away: espn_team(2, 'Auburn Tigers'),

@@ -9,6 +9,17 @@ class ScheduleImporter
   }.freeze
   STATUS_STATES = { 'pre' => 'scheduled', 'in' => 'in_progress', 'post' => 'final' }.freeze
 
+  # ESPNの住所に州が入っていない会場。州が無いと、その会場の試合もホームのチームも州の画面に出ない。
+  # 州の無い米国の会場はログに警告が出るので、そのときはここに足す。キーは[競技, ESPNの会場ID]
+  VENUE_ADDRESSES = {
+    # Yankee Stadium（NYCFC）
+    %w[soccer 4896] => { 'city' => 'Bronx', 'state' => 'NY', 'country' => 'USA' },
+    # Toyota Stadium（FC Dallas）
+    %w[soccer 7474] => { 'city' => 'Frisco', 'state' => 'TX', 'country' => 'USA' },
+    # Centennial Stadium（Denver Summit FC）
+    %w[soccer 11017] => { 'city' => 'Centennial', 'state' => 'CO', 'country' => 'USA' }
+  }.freeze
+
   def initialize(client: Espn::Client.new)
     @client = client
   end
@@ -100,8 +111,17 @@ class ScheduleImporter
     return if data.nil? || data['id'].blank? || data['fullName'].blank?
 
     @venues[data['id']] ||= Venue.find_or_initialize_by(sport: league.sport, external_id: data['id']).tap do |venue|
-      location = VenueLocation.from_espn(data['address'])
+      location = VenueLocation.from_espn(VENUE_ADDRESSES.fetch([league.sport, data['id']], data['address']))
+      warn_missing_state(league, data, location)
       venue.update!(name: data['fullName'], **location.to_h)
     end
+  end
+
+  def warn_missing_state(league, data, location)
+    return unless location.country == 'USA' && location.state.nil?
+
+    Rails.logger.warn(
+      "[ScheduleImporter] No state for #{league.sport} venue #{data['id']} #{data['fullName']}: #{data['address']}"
+    )
   end
 end
