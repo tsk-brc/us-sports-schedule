@@ -122,6 +122,19 @@ RSpec.describe ScheduleImporter do
     expect(Venue.sole).to have_attributes(city: 'Bronx', state: 'NY')
   end
 
+  it 'treats the playoff rounds of soccer leagues as the postseason' do
+    mls = League.find('mls')
+    stadium = espn_venue(1, 'Stadium', 'city' => 'Austin', 'state' => 'TX')
+    teams = { home: espn_team(1, 'Austin FC'), away: espn_team(2, 'LA Galaxy'), venue: stadium }
+    regular = espn_event(id: 601, **teams, season_type: 13_846, season_slug: 'regular-season')
+    playoff = espn_event(id: 602, **teams, season_type: 13_839, season_slug: 'eastern-conference-playoffs---round-one')
+    respond_with(regular, playoff, league: mls)
+
+    importer.import(mls, date)
+
+    expect(Game.order(:external_id).pluck(:season_type)).to eq([2, 3])
+  end
+
   it 'warns about US venues without a state' do
     allow(Rails.logger).to receive(:warn)
     broken = espn_venue(9999, 'Somewhere Field', 'city' => 'Somewhere Field', 'country' => 'USA')
