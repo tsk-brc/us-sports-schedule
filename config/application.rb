@@ -38,5 +38,8 @@ module UsSportsSchedule
 
     # Don't generate system test files.
     config.generators.system_tests = nil
+
+    # 画面はNext.jsが描くので、RailsはJSONを返すだけにする
+    config.api_only = true
   end
 end

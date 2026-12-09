@@ -49,5 +49,23 @@ services:
       web:
         condition: service_healthy
 
+  # 画面（Next.js）。RailsのAPIはサーバー側からwebのホスト名で呼ぶ
+  frontend:
+    build: ./frontend
+    # 6003はRailsのAPIで使っている
+    ports:
+      - "6004:6004"
+    environment:
+      API_BASE_URL: http://web:6003
+    # 州の一覧のテストがRails側のファイルを読むので、リポジトリごとマウントする。
+    # node_modulesと.nextはmacOSのものと混ざらないよう、コンテナの中に別に持つ
+    volumes:
+      - .:/repo
+      - /repo/frontend/node_modules
+      - /repo/frontend/.next
+    depends_on:
+      web:
+        condition: service_healthy
+
 volumes:
   postgres-data:

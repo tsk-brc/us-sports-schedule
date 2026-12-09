@@ -20,7 +20,26 @@ jobs:
       - run: bundle exec rubocop
       - run: bundle exec brakeman --no-pager
       - run: bin/bundler-audit
-      - run: bin/importmap audit
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # frontendのDockerfileのNode.jsと同じ版にする
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # ビルド時にRailsのAPIを呼ぶページがあると、ここで失敗する
+      - run: npm run build
 
   test:
     runs-on: ubuntu-latest
