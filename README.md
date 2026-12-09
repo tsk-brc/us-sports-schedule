@@ -51,11 +51,15 @@ ESPNの非公式API（`site.api.espn.com`のscoreboard）から取得してい�
 Docker・Docker Composeが必要です。
 
 ```bash
-docker compose up -d
+docker compose up -d db web
 # 初回のデータ取り込み。チームの州はホームゲームの会場から決まるので、今シーズンの開幕ごろまでさかのぼって取り込む。
 # リクエストの間隔をあけているので、数十分かかる
 docker compose exec web bin/rails schedules:sync DAYS_BACK=120
+# 定期取り込みを始める
+docker compose up -d jobs
 ```
+
+`schedules:sync`はキューを通さずに動くので、定期取り込みと同時に動くと、同じ試合を作ろうとして失敗することがあります。`jobs`が動いているときに手で取り込む場合は、先に`docker compose stop jobs`で止めてください。
 
 - 画面：http://localhost:6003
 - 取り込む日数は`DAYS_BACK`・`DAYS_AHEAD`で変えられます（例：`bin/rails schedules:sync DAYS_AHEAD=14`）
