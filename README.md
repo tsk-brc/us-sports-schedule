@@ -40,6 +40,7 @@ ESPNの非公式API（`site.api.espn.com`のscoreboard）から取得してい�
 | Washington Commanders（NFL） | MD | DC |
 | Red Bull New York（MLS）・Gotham FC（NWSL） | NJ | NY |
 
+- 取り込んだ期間にホームゲームがないチームは州が決まらず、そのチームのアウェイの試合は州の画面に出ません。初回は過去にさかのぼって取り込んでください（セットアップを参照）
 - ワシントンD.C.は、州と同じく検索できます
 - カナダのチームはどの州にも属さず、米国のチームの対戦相手としてだけ表示されます
 - 海外開催の試合（NFLのロンドン開催など）は、会場の州の画面には出ず、チームの州の画面にだけ出ます
@@ -51,8 +52,9 @@ Docker・Docker Composeが必要です。
 
 ```bash
 docker compose up -d
-# 初回のデータ取り込み（前日から60日先まで。数分かかる）
-docker compose exec web bin/rails schedules:sync
+# 初回のデータ取り込み。チームの州はホームゲームの会場から決まるので、今シーズンの開幕ごろまでさかのぼって取り込む。
+# リクエストの間隔をあけているので、数十分かかる
+docker compose exec web bin/rails schedules:sync DAYS_BACK=120
 ```
 
 - 画面：http://localhost:6003
