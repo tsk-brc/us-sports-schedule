@@ -5,9 +5,6 @@ import { Suspense } from "react";
 import { STATES, findState } from "@/lib/states";
 import { StateSchedule } from "./state-schedule";
 
-// 存在しない州を404で返すため、Suspenseの外でparamsを読む。その代わり、この画面へのクライアント遷移は州が決まるまで待つ
-export const instant = false;
-
 export function generateStaticParams() {
   return STATES.map((state) => ({ code: state.code.toLowerCase() }));
 }
@@ -21,9 +18,17 @@ export async function generateMetadata({ params }: PageProps<"/states/[code]">):
   };
 }
 
-export default async function StatePage({ params, searchParams }: PageProps<"/states/[code]">) {
+export default function StatePage({ params, searchParams }: PageProps<"/states/[code]">) {
+  return (
+    <Suspense>
+      <StateContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function StateContent({ params, searchParams }: PageProps<"/states/[code]">) {
   const state = findState((await params).code);
-  // Suspenseの外で呼ぶ。中で呼ぶと、ストリーミングが始まった後なので404ではなく200になる
+  // 存在しない州はProxyが404にするので、ここに来るのはProxyを通らなかったときだけ
   if (!state) notFound();
 
   return (

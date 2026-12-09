@@ -22,7 +22,7 @@ Rails 8.1 (API only) + PostgreSQL, and a Next.js 16 frontend. Three processes: `
 ### Frontend
 
 - Server Components call Rails from the server (`API_BASE_URL`, `http://web:6003` in Docker); the browser never calls Rails, so there is no CORS. Rails allows the `web` host in development for this.
-- Cache Components is on: `searchParams` and the API fetch must stay inside `<Suspense>`. The state page reads `params` outside Suspense (with `instant = false`) so unknown states return a real 404.
+- Cache Components is on: `params`, `searchParams` and the API fetch must stay inside `<Suspense>`. The shell is sent before the page runs, so `notFound()` in a page keeps HTTP 200; `src/proxy.ts` returns the 404 for unknown states instead.
 - `frontend/src/lib/states.ts` duplicates `UsState::ALL` so all state pages are prerendered without Rails; `states.test.ts` fails if the two lists drift.
 - Page URLs use `leagues=nfl&leagues=nba`; `buildScheduleUrl` turns them into `leagues[]` for Rails, which otherwise keeps only the last one.
 - Serializers in `app/serializers` define the JSON; `frontend/src/lib/types.ts` mirrors them.

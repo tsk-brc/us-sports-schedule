@@ -66,6 +66,7 @@ docker compose up -d jobs
 - API：http://localhost:6003/api/states
 - 取り込む日数は`DAYS_BACK`・`DAYS_AHEAD`で変えられます（例：`bin/rails schedules:sync DAYS_AHEAD=14`）
 - `jobs`のコンテナが動いている間は、定期取り込みが自動で動きます
+- `frontend`のnode_modulesはコンテナの中に別に持っています。`package.json`が変わったら`docker compose up -d --build -V frontend`で入れ直してください
 
 ## テスト・チェック
 
