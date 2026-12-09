@@ -13,7 +13,8 @@
 
 ## 構成
 
-- **画面**（`web`）：Ruby on Rails 8.1 + PostgreSQL。Bootstrap 5（CDN）+ Hotwire
+- **画面**（`frontend`）：Next.js 16（App Router）+ TypeScript + Bootstrap 5。RailsのAPIはサーバー側から呼ぶので、ブラウザからRailsへは直接アクセスしません
+- **API**（`web`）：Ruby on Rails 8.1（APIモード）+ PostgreSQL。州の一覧（`GET /api/states`）と州ごとの試合（`GET /api/states/:code`）をJSONで返します
 - **定期取り込み**（`jobs`）：Solid Queueの定期実行（`config/recurring.yml`）
   - 毎時：前日から2日先まで（時刻の変更・延期・結果を反映する）
   - 毎日4時（東部時間）：前日から60日先まで
@@ -51,7 +52,7 @@ ESPNの非公式API（`site.api.espn.com`のscoreboard）から取得してい�
 Docker・Docker Composeが必要です。
 
 ```bash
-docker compose up -d db web
+docker compose up -d db web frontend
 # 初回のデータ取り込み。チームの州はホームゲームの会場から決まるので、今シーズンの開幕ごろまでさかのぼって取り込む。
 # リクエストの間隔をあけているので、数十分かかる
 docker compose exec web bin/rails schedules:sync DAYS_BACK=120
@@ -61,16 +62,26 @@ docker compose up -d jobs
 
 `schedules:sync`はキューを通さずに動くので、定期取り込みと同時に動くと、同じ試合を作ろうとして失敗することがあります。`jobs`が動いているときに手で取り込む場合は、先に`docker compose stop jobs`で止めてください。
 
-- 画面：http://localhost:6003
+- 画面：http://localhost:6004
+- API：http://localhost:6003/api/states
 - 取り込む日数は`DAYS_BACK`・`DAYS_AHEAD`で変えられます（例：`bin/rails schedules:sync DAYS_AHEAD=14`）
 - `jobs`のコンテナが動いている間は、定期取り込みが自動で動きます
 
 ## テスト・チェック
 
 ```bash
+# Rails
 docker compose run --rm -e RAILS_ENV=test web bundle exec rspec
 bundle exec rubocop
 bin/brakeman --no-pager
+
+# 画面
+cd frontend
+npm run lint
+npm run typecheck
+npm test
 ```
 
-GitHub Actionsでも、PRとmainへのpushでRuboCop・Brakeman・bundler-audit・RSpecを実行します。
+GitHub Actionsでも、PRとmainへのpushで、RuboCop・Brakeman・bundler-audit・RSpecと、画面のlint・型チェック・テスト・ビルドを実行します。
+
+画面は州の一覧をRailsとは別に持っています（ビルド時に州ごとのページを作るため）。州を変えるときは`app/models/us_state.rb`と`frontend/src/lib/states.ts`の両方を直してください。両者が一致しないと画面のテストが失敗します。

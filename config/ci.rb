@@ -11,6 +11,11 @@ CI.run do
   step 'Tests: Prepare database', 'bin/rails db:test:prepare'
   step 'Tests: RSpec', 'bundle exec rspec'
 
+  step 'Frontend: Install', 'npm ci --prefix frontend'
+  step 'Frontend: Lint', 'npm run lint --prefix frontend'
+  step 'Frontend: Type check', 'npm run typecheck --prefix frontend'
+  step 'Frontend: Tests', 'npm test --prefix frontend'
+
   # Optional: set a green GitHub commit status to unblock PR merge.
   # Requires the `gh` CLI and `gh extension install basecamp/gh-signoff`.
   # if success?
